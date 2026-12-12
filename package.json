@@ -2,8 +2,9 @@
   "name": "ai-project",
   "version": "1.0.0",
   "description": "",
-  "main": "navbar.js",
+  "main": "server.js",
   "scripts": {
+    "start": "node server.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -17,8 +18,5 @@
     "node-llama-cpp": "^3.22.4",
     "nodemailer": "^10.6.6",
     "sqlite3": "^6.0.1"
-  },
-  "publishConfig": {
-    "registry": "https://github.com"
   }
 }
