@@ -14,7 +14,7 @@ const PASSWORD_KEY_LENGTH = 64;
 let registrationMailer = null;
 
 // Подключение к базе данных AI-Database.db и включение внешних ключей
-const db = new sqlite3.Database(path.join(__dirname, "AI-Database.db"), (err) => {
+const db = new sqlite3.Database(path.join(__dirname, "Ai-Database.db"), (err) => {
     if (err) {
         console.error("Ошибка подключения к БД:", err.message);
         process.exitCode = 1;
