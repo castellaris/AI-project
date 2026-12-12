@@ -1,0 +1,422 @@
+/* Базовые настройки страницы */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f0f2f5;
+    color: #1c1e21;
+    line-height: 1.6;
+    max-width: 760px;
+    margin: 40px auto;
+    padding: 30px;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+/* Заголовки и разделители */
+h2 {
+    font-size: 24px;
+    color: #111827;
+    margin-bottom: 16px;
+}
+
+h3 {
+    font-size: 18px;
+    color: #374151;
+    margin: 24px 0 12px;
+}
+
+hr {
+    border: none;
+    border-top: 1px solid #e5e7eb;
+    margin: 24px 0;
+}
+
+/* Текст и навигационные ссылки */
+p {
+    margin-bottom: 14px;
+}
+
+a {
+    color: #2563eb;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+/* Формы и поля ввода */
+form {
+    margin-top: 10px;
+}
+
+label {
+    display: inline-block;
+    font-size: 14px;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 6px;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    background-color: #f9fafb;
+    transition: border-color 0.2s, background-color 0.2s;
+}
+
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+textarea:focus {
+    outline: none;
+    border-color: #2563eb;
+    background-color: #ffffff;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+input[type="file"] {
+    font-size: 14px;
+    color: #4b5563;
+}
+
+/* Кнопки */
+button {
+    background-color: #2563eb;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+button:hover {
+    background-color: #1d4ed8;
+}
+
+/* Красная кнопка для удаления аккаунта в личном кабинете */
+form[action="/delete_account"] button {
+    background-color: #dc2626;
+}
+
+form[action="/delete_account"] button:hover {
+    background-color: #b91c1c;
+}
+
+/* Блок диалога на странице ИИ-ассистента */
+div {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+div p {
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+}
+
+div p:first-child {
+    background-color: #dbeafe;
+    color: #1e3a8a;
+}
+
+div p:last-child {
+    background-color: #f1f5f9;
+    color: #0f172a;
+    margin-bottom: 0;
+}
+
+/* Таблица истории в личном кабинете */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 14px;
+    border: 1px solid #e5e7eb;
+}
+
+th, td {
+    padding: 12px;
+    text-align: left;
+    border: 1px solid #e5e7eb;
+}
+
+th {
+    background-color: #f3f4f6;
+    font-weight: 600;
+    color: #111827;
+}
+
+tr:nth-child(even) {
+    background-color: #f9fafb;
+}
+
+/* Закреплённая шапка и форма на странице ИИ-ассистента */
+body.assistant-page {
+    width: 100%;
+    max-width: none;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #f0f2f5;
+}
+
+.assistant-layout {
+    padding-top: 20px !important;
+    padding-left: 276px !important;
+    padding-bottom: 200px !important;
+}
+
+.assistant-conversation {
+    width: 100%;
+    max-width: 840px;
+    margin: clamp(2rem, 8vh, 6rem) auto 0;
+}
+
+.assistant-message {
+    padding: 14px 18px;
+    border-radius: 18px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.assistant-empty-state {
+    margin: 0;
+    color: #6b7280;
+    text-align: center;
+}
+
+.assistant-access-note {
+    margin: 0 0 0.75rem;
+    color: #6b7280;
+    font-size: 0.875rem;
+}
+
+.assistant-access-note[hidden],
+.assistant-status[hidden],
+.assistant-attachment[hidden] {
+    display: none;
+}
+
+.assistant-status {
+    margin: 0 0 0.75rem;
+    color: #b91c1c;
+    font-size: 0.875rem;
+}
+
+.assistant-message-user {
+    width: fit-content;
+    max-width: 85%;
+    margin: 0 0 2rem auto;
+    background: #dbeafe;
+    color: #1e3a8a;
+}
+
+.assistant-message-answer {
+    margin: 0;
+    color: #1c1e21;
+}
+
+.assistant-message-answer strong {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-size: 1.1rem;
+}
+
+.assistant-composer {
+    position: fixed;
+    z-index: 1020;
+    right: 1rem;
+    bottom: 1.5rem;
+    left: 276px;
+    max-height: 50vh;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.assistant-composer-inner {
+    width: 100%;
+    max-width: 840px;
+    margin: 0 auto;
+    padding: 14px 20px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 28px;
+    background: #ffffff;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.assistant-textarea {
+    display: block;
+    width: 100%;
+    height: 54px;
+    min-height: 54px;
+    max-height: 140px;
+    padding: 4px 0 12px;
+    border: 0 !important;
+    border-radius: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #1c1e21;
+    resize: none;
+}
+
+.assistant-textarea:focus {
+    outline: none;
+}
+
+.assistant-composer-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.assistant-file-input {
+    cursor: pointer;
+}
+
+.assistant-attachment {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.assistant-attach-button {
+    display: inline-flex;
+    flex: 0 0 42px;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    margin: 0;
+    padding: 10px;
+    border-radius: 50%;
+    color: #4b5563;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.assistant-attach-button svg {
+    width: 22px;
+    height: 22px;
+}
+
+.assistant-attach-button:hover {
+    background-color: #f3f4f6;
+}
+
+.assistant-file-input:focus-visible + .assistant-attach-button {
+    outline: 3px solid rgba(37, 99, 235, 0.35);
+    outline-offset: 2px;
+}
+
+.assistant-file-name {
+    max-width: min(45vw, 320px);
+    overflow: hidden;
+    color: #4b5563;
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.assistant-send-button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    padding: 10px;
+    border-radius: 999px;
+}
+
+.assistant-send-button svg {
+    width: 22px;
+    height: 22px;
+}
+
+@media (max-width: 575.98px) {
+    .assistant-conversation {
+        margin-top: 4rem;
+    }
+
+    #recent-requests-sidebar {
+        width: 160px !important;
+        padding: 8px !important;
+    }
+
+    .assistant-layout {
+        padding-left: 176px !important;
+    }
+
+    .assistant-composer {
+        right: 0.5rem;
+        bottom: 0.75rem;
+        left: 176px;
+    }
+
+    .assistant-composer-inner {
+        padding: 12px;
+    }
+
+    .assistant-composer-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .assistant-file-name {
+        max-width: calc(100vw - 100px);
+    }
+}
+
+@media (min-width: 576px) and (max-width: 991.98px) {
+    #recent-requests-sidebar {
+        width: 200px !important;
+    }
+
+    .assistant-layout {
+        padding-left: 216px !important;
+    }
+
+    .assistant-composer {
+        left: 216px;
+    }
+}
