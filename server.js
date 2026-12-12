@@ -11,10 +11,22 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const scrypt = promisify(scryptCallback);
 const PASSWORD_KEY_LENGTH = 64;
+const MAX_UPLOAD_BYTES = 14 * 1024 * 1024;
+const GEMINI_MODEL = process.env.GEMINI_MODEL && process.env.GEMINI_MODEL.trim()
+    ? process.env.GEMINI_MODEL.trim()
+    : "gemini-3.1-flash-lite";
+const OLLAMA_MODEL = process.env.OLLAMA_MODEL && process.env.OLLAMA_MODEL.trim()
+    ? process.env.OLLAMA_MODEL.trim()
+    : "qwen3-vl:2b";
+const SUPPORTED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 let registrationMailer = null;
+let geminiClient = null;
 
 // Подключение к базе данных AI-Database.db и включение внешних ключей
-const db = new sqlite3.Database(path.join(__dirname, "Ai-Database.db"), (err) => {
+const databasePath = process.env.DATABASE_PATH
+    ? path.resolve(process.env.DATABASE_PATH)
+    : path.join(__dirname, "Ai-Database.db");
+const db = new sqlite3.Database(databasePath, (err) => {
     if (err) {
         console.error("Ошибка подключения к БД:", err.message);
         process.exitCode = 1;
@@ -40,7 +52,7 @@ function ensurePasswordColumn() {
         }
 
         if (columns.some((column) => column.name === "Пароль")) {
-            console.log("Подключено к AI-Database.db");
+            console.log(`Подключено к БД: ${databasePath}`);
             startServer();
             return;
         }
@@ -52,7 +64,7 @@ function ensurePasswordColumn() {
                 return;
             }
             console.log("Добавлено поле пароля в таблицу Пользователи");
-            console.log("Подключено к AI-Database.db");
+            console.log(`Подключено к БД: ${databasePath}`);
             startServer();
         });
     });
@@ -148,7 +160,10 @@ async function sendRegistrationEmail(email, firstName) {
 }
 
 // Настройка Multer для хранения загружаемых файлов в буфере (для записи в BLOB)
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_UPLOAD_BYTES }
+});
 
 function parseAuthorizedUpload(req, res, next) {
     if (!req.is("multipart/form-data")) {
@@ -161,6 +176,9 @@ function parseAuthorizedUpload(req, res, next) {
 
     upload.single("file")(req, res, (err) => {
         if (err) {
+            if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+                return res.status(413).json({ error: "Размер файла не должен превышать 14 МБ." });
+            }
             return res.status(400).json({ error: `Ошибка загрузки файла: ${err.message}` });
         }
         next();
@@ -337,6 +355,16 @@ app.get("/logout", (req, res) => {
 
 let aiSession = null;
 
+async function getGeminiClient() {
+    if (!geminiClient) {
+        const { GoogleGenAI } = await import("@google/genai");
+        geminiClient = new GoogleGenAI({
+            apiKey: process.env.GEMINI_API_KEY.trim()
+        });
+    }
+    return geminiClient;
+}
+
 async function getLocalAiSession() {
     if (aiSession) return aiSession;
 
@@ -344,7 +372,9 @@ async function getLocalAiSession() {
     const { getLlama, LlamaChatSession } = await import("node-llama-cpp");
     const llama = await getLlama();
     const model = await llama.loadModel({
-        modelPath: path.join(__dirname, "models", "qwen2.5-3b-instruct-q4_k_m.gguf")
+        modelPath: process.env.AI_MODEL_PATH
+            ? path.resolve(process.env.AI_MODEL_PATH)
+            : path.join(__dirname, "models", "qwen2.5-3b-instruct-q4_k_m.gguf")
     });
     const context = await model.createContext();
     aiSession = new LlamaChatSession({
@@ -353,14 +383,110 @@ async function getLocalAiSession() {
     return aiSession;
 }
 
+async function generateOllamaAnswer(prompt, file) {
+    const baseUrl = (process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
+    const tagsResponse = await fetch(`${baseUrl}/api/tags`, {
+        signal: AbortSignal.timeout(5000)
+    });
+    if (!tagsResponse.ok) {
+        throw new Error(`Ollama returned HTTP ${tagsResponse.status} while checking model availability.`);
+    }
+
+    const tags = await tagsResponse.json();
+    if (!Array.isArray(tags.models) || !tags.models.some((model) => model.name === OLLAMA_MODEL)) {
+        return "Локальная vision-модель загружается на сервер. Повторите запрос через несколько минут.";
+    }
+
+    const response = await fetch(`${baseUrl}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            model: OLLAMA_MODEL,
+            prompt,
+            images: file ? [file.buffer.toString("base64")] : undefined,
+            stream: false,
+            options: { num_ctx: 4096 }
+        }),
+        signal: AbortSignal.timeout(180000)
+    });
+    if (!response.ok) {
+        throw new Error(`Ollama returned HTTP ${response.status} while generating a response.`);
+    }
+
+    const result = await response.json();
+    if (!isNonEmptyString(result.response)) {
+        throw new Error("Ollama returned an empty response.");
+    }
+    return result.response.trim();
+}
+
 async function generateAssistantAnswer(requestText, file) {
-    const prompt = requestText || (file ? `Пользователь прикрепил файл: ${file.originalname}` : "Пустой запрос");
+    const prompt = requestText || (file ? "Опиши содержимое прикреплённого изображения." : "Пустой запрос");
+    const apiKey = process.env.GEMINI_API_KEY;
+    const provider = process.env.AI_PROVIDER
+        ? process.env.AI_PROVIDER.trim().toLowerCase()
+        : (isNonEmptyString(apiKey) ? "gemini" : "local");
+
+    if (provider === "gemini") {
+        if (!isNonEmptyString(apiKey)) {
+            return "Для облачного ИИ добавьте GEMINI_API_KEY в переменные окружения хостинга.";
+        }
+        if (file && !SUPPORTED_IMAGE_MIME_TYPES.has(file.mimetype.toLowerCase())) {
+            return "Для облачной обработки прикрепите изображение в формате JPEG, PNG или WebP.";
+        }
+
+        try {
+            const client = await getGeminiClient();
+            const input = [{ type: "text", text: prompt }];
+            if (file) {
+                input.push({
+                    type: "image",
+                    data: file.buffer.toString("base64"),
+                    mime_type: file.mimetype.toLowerCase()
+                });
+            }
+
+            const interaction = await client.interactions.create({
+                model: GEMINI_MODEL,
+                input
+            });
+            if (!isNonEmptyString(interaction.output_text)) {
+                throw new Error("Gemini вернул пустой ответ.");
+            }
+            return interaction.output_text.trim();
+        } catch (err) {
+            console.error("Ошибка Gemini API:", err.message);
+            return "Облачный ИИ временно недоступен. Проверьте настройки GEMINI_API_KEY в переменных окружения хостинга.";
+        }
+    }
+
+    if (provider === "ollama") {
+        if (file && !SUPPORTED_IMAGE_MIME_TYPES.has(file.mimetype.toLowerCase())) {
+            return "Для обработки прикрепите изображение в формате JPEG, PNG или WebP.";
+        }
+
+        try {
+            return await generateOllamaAnswer(prompt, file);
+        } catch (err) {
+            console.error("Ошибка локальной vision-модели:", err.message);
+            return "Локальный ИИ временно недоступен. Проверьте, что Ollama запущена и модель загружена.";
+        }
+    }
+
+    if (provider !== "local") {
+        return "Неизвестный AI_PROVIDER. Укажите gemini, ollama или local.";
+    }
+
+    if (file) {
+        return "Для анализа изображений настройте GEMINI_API_KEY. Локальная модель не поддерживает изображения.";
+    }
+
     try {
         const session = await getLocalAiSession();
         return await session.prompt(prompt);
     } catch (err) {
         console.error("Ошибка встроенной нейросети:", err.message);
-        return "Не удалось загрузить локальную модель из папки models.";
+        return "ИИ не настроен. На хостинге добавьте GEMINI_API_KEY; для локальной модели задайте AI_MODEL_PATH.";
     }
 }
 
