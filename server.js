@@ -265,13 +265,6 @@ app.post("/register", (req, res) => {
     if (password !== password_confirm) {
         return res.status(400).send("Пароли не совпадают.");
     }
-    try {
-        getRegistrationMailer();
-    } catch (mailErr) {
-        console.error("Не настроена отправка почты:", mailErr.message);
-        return res.status(503).send(`Регистрация пока недоступна: ${mailErr.message}`);
-    }
-
     hashPassword(password).then((passwordHash) => {
         const sql = `
             INSERT INTO Пользователи (Имя, Фамилия, "Имя пользователя", Почта, Пароль)
@@ -282,12 +275,10 @@ app.post("/register", (req, res) => {
             if (err) {
                 return res.status(400).send(`Ошибка регистрации (возможно, логин или почта уже заняты): ${err.message}`);
             }
-            sendRegistrationEmail(email, first_name).then(() => {
-                setAuthenticatedSession(req, res, username);
-            }).catch((mailErr) => {
-                console.error("Не удалось отправить письмо о регистрации:", mailErr.message);
-                res.status(502).send('Регистрация выполнена, аккаунт создан, но письмо отправить не удалось. Вы можете <a href="/login.html">войти в аккаунт</a>.');
+            sendRegistrationEmail(email, first_name).catch((mailErr) => {
+                console.warn("Не удалось отправить письмо о регистрации:", mailErr.message);
             });
+            setAuthenticatedSession(req, res, username);
         });
     }).catch((err) => {
         console.error("Ошибка хеширования пароля:", err.message);
